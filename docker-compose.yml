@@ -1,45 +1,16 @@
 services:
-  # Backend API Service
   api:
     build: .
+    container_name: madrinoivas_back_api
+    restart: unless-stopped
     ports:
-      - '${API_BIND_HOST:-127.0.0.1}:${PORT:-3000}:${PORT:-3000}'
-    # DATABASE_URL comes from .env and points to the hosted Neon database.
-    # Do not add a DATABASE_URL override here unless the local db service
-    # below is re-enabled.
+      - "${API_BIND_HOST:-127.0.0.1}:${PORT:-3000}:${PORT:-3000}"
     env_file:
       - .env
-    volumes:
-      - .:/home/node/app
-      - /home/node/app/node_modules
-    command: sh -c "npx prisma migrate deploy && npm run dev"
+    command: sh -c "npx prisma migrate deploy && npm run start"
+    networks:
+      - techs_net
 
-  # Local database service — DISABLED by default.
-  # The application uses the hosted Neon database via DATABASE_URL in .env.
-  # Uncomment this block only for occasional local development, and then also:
-  #   1. restore `depends_on: db` with `condition: service_healthy` on api;
-  #   2. add the DATABASE_URL override to api pointing at @db:5432;
-  #   3. uncomment the db_data volume at the bottom of this file.
-  # db:
-  #   image: postgres:16-alpine
-  #   restart: always
-  #   environment:
-  #     POSTGRES_USER: ${POSTGRES_USER:-postgres}
-  #     # No fallback: compose fails if the password is not set explicitly,
-  #     # avoiding accidental startup with a default credential in production.
-  #     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set (see .env.example)}
-  #     POSTGRES_DB: ${POSTGRES_DB:-madri_db}
-  #   ports:
-  #     # Dev only: expose to localhost (5433 avoids conflicts with a local Postgres).
-  #     # In production this line must be removed entirely.
-  #     - '${DB_BIND_HOST:-127.0.0.1}:${DB_PORT_EXTERNAL:-5433}:5432'
-  #   volumes:
-  #     - db_data:/var/lib/postgresql/data
-  #   healthcheck:
-  #     test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-madri_db}"]
-  #     interval: 10s
-  #     timeout: 5s
-  #     retries: 5
-
-# volumes:
-#   db_data:
+networks:
+  techs_net:
+    external: true
