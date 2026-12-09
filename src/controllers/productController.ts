@@ -6,6 +6,7 @@ import {
   isGlobalRole,
   resolveStoreId,
 } from '../middlewares/storeScopeMiddleware';
+import Collection from '../models/CollectionModel';
 import Product from '../models/ProductModel';
 
 // Statuses a user may set directly through the product form. Stock-affecting
@@ -146,6 +147,17 @@ export const createProduct = async (req: Request, res: Response) => {
       });
     }
 
+    // Validate the collection relation before writing: an unknown id would
+    // otherwise surface as an unhandled Prisma P2003 (FK fk_products_collection).
+    if (typeof collection_id === 'string' && collection_id !== '') {
+      const collection = await Collection.findById(collection_id);
+      if (!collection || collection.store_id !== finalStoreId) {
+        return res
+          .status(400)
+          .json({ status: 'error', message: 'Coleção não encontrada para esta loja.' });
+      }
+    }
+
     // 1. Create Product
     const newProductId = await Product.create({
       store_id: finalStoreId,
@@ -198,6 +210,20 @@ export const updateProduct = async (req: Request, res: Response) => {
 
     if (data.status !== undefined && !isValidProductStatus(data.status)) {
       return res.status(400).json({ status: 'error', message: 'Status de produto inválido.' });
+    }
+
+    // Validate the collection relation before writing: an unknown id would
+    // otherwise surface as an unhandled Prisma P2003 (FK fk_products_collection).
+    // Empty string is handled by ProductModel.update (normalized to null).
+    if (typeof data.collection_id === 'string' && data.collection_id !== '') {
+      const collection = await Collection.findById(data.collection_id);
+      const targetStoreId =
+        typeof data.store_id === 'string' ? data.store_id : existingProduct.store_id;
+      if (!collection || collection.store_id !== targetStoreId) {
+        return res
+          .status(400)
+          .json({ status: 'error', message: 'Coleção não encontrada para esta loja.' });
+      }
     }
 
     // 1. Update text data

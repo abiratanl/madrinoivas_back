@@ -1,11 +1,13 @@
 const request = require('supertest');
 const app = require('../src/app');
+const CollectionModel = require('../src/models/CollectionModel');
 const ProductModel = require('../src/models/ProductModel');
 
 // --- MOCKS ---
 
 // 1. Mock do Banco de Dados (Model)
 jest.mock('../src/models/ProductModel');
+jest.mock('../src/models/CollectionModel');
 
 // 2. Mock da Autenticação (Simula usuário logado)
 let mockRole = 'attendant';
@@ -129,5 +131,114 @@ describe('Product API (CRUD & Global Search)', () => {
     const calls = ProductModel.findAll.mock.calls[0][0];
 
     expect(calls.store_id).toBe('store-A');
+  });
+});
+
+describe('PUT /api/products/:id › collection handling', () => {
+  const mockProduct = { id: 'prod-1', name: 'Terno Azul', store_id: 'store-A' };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    ProductModel.findById.mockResolvedValue(mockProduct);
+    ProductModel.update.mockResolvedValue(true);
+  });
+
+  it('accepts an empty collection_id ("") and lets the model normalize it to null', async () => {
+    const res = await request(app).put('/api/products/prod-1').send({ collection_id: '' });
+
+    expect(res.statusCode).toBe(200);
+    // An empty string is not a lookup: the collection check must be skipped
+    expect(CollectionModel.findById).not.toHaveBeenCalled();
+    expect(ProductModel.update).toHaveBeenCalledWith(
+      'prod-1',
+      expect.objectContaining({ collection_id: '' }),
+    );
+  });
+
+  it('accepts a valid collection belonging to the product store', async () => {
+    CollectionModel.findById.mockResolvedValue({ id: 'col-1', store_id: 'store-A' });
+
+    const res = await request(app).put('/api/products/prod-1').send({ collection_id: 'col-1' });
+
+    expect(res.statusCode).toBe(200);
+    expect(CollectionModel.findById).toHaveBeenCalledWith('col-1');
+    expect(ProductModel.update).toHaveBeenCalledWith(
+      'prod-1',
+      expect.objectContaining({ collection_id: 'col-1' }),
+    );
+  });
+
+  it('rejects an unknown collection_id with 400 instead of a Prisma P2003 500', async () => {
+    CollectionModel.findById.mockResolvedValue(null);
+
+    const res = await request(app)
+      .put('/api/products/prod-1')
+      .send({ collection_id: 'col-unknown' });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body.message).toBe('Coleção não encontrada para esta loja.');
+    expect(ProductModel.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects a collection from another store with 400', async () => {
+    CollectionModel.findById.mockResolvedValue({ id: 'col-2', store_id: 'store-B' });
+
+    const res = await request(app).put('/api/products/prod-1').send({ collection_id: 'col-2' });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body.message).toBe('Coleção não encontrada para esta loja.');
+    expect(ProductModel.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/products › collection handling', () => {
+  const basePayload = {
+    name: 'Vestido Gala Azul',
+    code: 'VEST-BLUE-01',
+    rental_price: 300.0,
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    ProductModel.create.mockResolvedValue('new-product-uuid-456');
+    ProductModel.addImages.mockResolvedValue();
+  });
+
+  it('accepts a valid collection belonging to the user store', async () => {
+    CollectionModel.findById.mockResolvedValue({ id: 'col-1', store_id: 'store-A' });
+
+    const res = await request(app)
+      .post('/api/products')
+      .send({ ...basePayload, collection_id: 'col-1' });
+
+    expect(res.statusCode).toBe(201);
+    expect(CollectionModel.findById).toHaveBeenCalledWith('col-1');
+    expect(ProductModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({ collection_id: 'col-1' }),
+    );
+  });
+
+  it('rejects an unknown collection_id with 400 instead of a Prisma P2003 500', async () => {
+    CollectionModel.findById.mockResolvedValue(null);
+
+    const res = await request(app)
+      .post('/api/products')
+      .send({ ...basePayload, collection_id: 'col-unknown' });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body.message).toBe('Coleção não encontrada para esta loja.');
+    expect(ProductModel.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a collection from another store with 400', async () => {
+    CollectionModel.findById.mockResolvedValue({ id: 'col-2', store_id: 'store-B' });
+
+    const res = await request(app)
+      .post('/api/products')
+      .send({ ...basePayload, collection_id: 'col-2' });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body.message).toBe('Coleção não encontrada para esta loja.');
+    expect(ProductModel.create).not.toHaveBeenCalled();
   });
 });
