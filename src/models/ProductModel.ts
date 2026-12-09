@@ -242,7 +242,15 @@ class ProductModel {
     for (const field of allowedFields) {
       const value = data[field];
       if (value !== undefined) {
-        fields[field] = field === 'is_featured' ? Boolean(value) : (value as never);
+        if (field === 'is_featured') {
+          // Multipart forms send booleans as strings ('1'/'0'/'true'/'false')
+          fields[field] = value === true || value === '1' || value === 'true' || value === 1;
+        } else if ((field === 'category_id' || field === 'collection_id') && value === '') {
+          // Empty string from the form means "no relation" and would violate the FK
+          fields[field] = null;
+        } else {
+          fields[field] = value as never;
+        }
       }
     }
 
