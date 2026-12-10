@@ -1,5 +1,3 @@
-import crypto from 'crypto';
-
 import bcrypt from 'bcryptjs';
 import type { Request, Response } from 'express';
 
@@ -7,6 +5,7 @@ import prisma from '../config/prisma';
 import UserModel from '../models/UserModel';
 import * as emailService from '../services/emailService';
 import { uploadImage } from '../services/uploadService';
+import { generateStrongPassword } from '../utils/password';
 
 class UserController {
   /**
@@ -131,9 +130,9 @@ class UserController {
         return res.status(409).json({ status: 'fail', message: 'Email já utilizado.' });
       }
 
-      // 3. Generate Temporary Password (Ex: NOVAabc123)
-      const randomPart = crypto.randomBytes(3).toString('hex'); // gera 6 chars hex
-      const tempPassword = `NOVA${randomPart}`;
+      // 3. Generate a strong temporary password compliant with the password
+      // policy (unambiguous characters, one of each group, CSPRNG shuffle).
+      const tempPassword = generateStrongPassword(12);
 
       // 3. Hash the password
       const salt = await bcrypt.genSalt(10);

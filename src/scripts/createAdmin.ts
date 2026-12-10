@@ -1,24 +1,21 @@
 import 'dotenv/config'; // Loads environment variables
 import prisma from '../config/prisma';
 import bcrypt from 'bcryptjs';
-import crypto from 'crypto';
 import { UserRole } from '@prisma/client';
 import * as emailService from '../services/emailService';
+import { generateStrongPassword } from '../utils/password';
 
 const isProduction = process.env.NODE_ENV === 'production';
 
-const UNAMBIGUOUS_ALPHABET =
-  'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789%@#';
-
+/**
+ * Generates a strong temporary password that satisfies the password policy
+ * and excludes visually ambiguous characters ('0', 'O', 'o', '1', 'l', 'I').
+ * At least one character of each group (uppercase, lowercase, number,
+ * special) is guaranteed via crypto.randomInt, and the result is shuffled
+ * with Fisher-Yates before hashing. See utils/password for details.
+ */
 function createRawPassword(length = 12): string {
-  let rawPassword = '';
-
-  for (let i = 0; i < length; i++) {
-    const idx = crypto.randomInt(UNAMBIGUOUS_ALPHABET.length);
-    rawPassword += UNAMBIGUOUS_ALPHABET[idx];
-  }
-
-  return rawPassword;
+  return generateStrongPassword(length);
 }
 
 const createAdminUser = async (): Promise<void> => {

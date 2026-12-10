@@ -8,6 +8,21 @@ import prisma from '../config/prisma';
 import { PASSWORD_CHANGE_SCOPE } from '../middlewares/authMiddleware';
 import User from '../models/UserModel'; // Import User Model for 'create' logic
 import * as emailService from '../services/emailService';
+import { isStrongPassword, STRONG_PASSWORD_MESSAGE } from '../utils/password';
+
+/**
+ * Generic pt-BR credential error: identical message and status for
+ * "unknown email" and "wrong password" so attackers cannot enumerate
+ * registered accounts through the login endpoint.
+ */
+const INVALID_CREDENTIALS_MESSAGE = 'E-mail ou senha inválidos';
+
+/**
+ * Static bcrypt hash used to equalize response timing: when the email does
+ * not exist we still run a bcrypt.compare against this hash so the request
+ * takes roughly the same time as a real password check.
+ */
+const DUMMY_PASSWORD_HASH = '$2b$12$8pLRyfgi4vqGbNrSEGZuLeGdxnPGJlFGffEfH7jt19zAE82Xv.kfm';
 
 /**
  * Helper function to generate JWT Token
@@ -42,17 +57,23 @@ export const login = async (req: Request, res: Response) => {
     if (!email || !password) {
       return res.status(400).json({
         status: 'error',
-        message: 'Please provide Email and Password',
+        message: 'Informe o e-mail e a senha.',
       });
     }
 
     // 2. Check if user exists (full row: password, store_id, role, etc.)
     const user = await User.findByEmail(email);
 
-    if (!user) {
+    // Run the bcrypt comparison even when the user does not exist so the
+    // response time does not reveal whether the email is registered.
+    const isMatch = user
+      ? await bcrypt.compare(password, user.password)
+      : await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
+
+    if (!user || !isMatch) {
       return res.status(401).json({
         status: 'error',
-        message: 'Invalid Email or Password',
+        message: INVALID_CREDENTIALS_MESSAGE,
       });
     }
 
@@ -60,17 +81,7 @@ export const login = async (req: Request, res: Response) => {
     if (!user.is_active) {
       return res.status(403).json({
         status: 'error',
-        message: 'Your account is inactive. Please contact the administrator.',
-      });
-    }
-
-    // 4. Check if password is correct
-    const isMatch = await bcrypt.compare(password, user.password);
-
-    if (!isMatch) {
-      return res.status(401).json({
-        status: 'error',
-        message: 'Invalid Email or Password',
+        message: 'Sua conta está inativa. Fale com o administrador.',
       });
     }
 
@@ -102,7 +113,7 @@ export const login = async (req: Request, res: Response) => {
       return res.status(403).json({
         status: 'fail',
         code: 'PASSWORD_CHANGE_REQUIRED',
-        message: 'You must change your password on first login.',
+        message: 'Você deve alterar sua senha no primeiro acesso.',
         token: tempToken,
       });
     }
@@ -218,6 +229,14 @@ export const resetPassword = async (req: Request, res: Response) => {
       return res.status(400).json({ message: 'Por favor, informe a nova senha.' });
     }
 
+    // Enforce the strong-password policy on every new password.
+    if (!isStrongPassword(password)) {
+      return res.status(400).json({
+        status: 'error',
+        message: STRONG_PASSWORD_MESSAGE,
+      });
+    }
+
     // 2. Hashear o token recebido (CRUCIAL: O banco guarda o hash, não o token puro)
     const hashedToken = crypto.createHash('sha256').update(token as string).digest('hex');
 
@@ -262,7 +281,15 @@ export const changePassword = async (req: Request, res: Response) => {
     const userId = req.user!.id;
 
     if (!currentPassword || !newPassword) {
-      return res.status(400).json({ message: 'Please provide current and new password.' });
+      return res.status(400).json({ message: 'Informe a senha atual e a nova senha.' });
+    }
+
+    // Enforce the strong-password policy on every new password.
+    if (!isStrongPassword(newPassword)) {
+      return res.status(400).json({
+        status: 'error',
+        message: STRONG_PASSWORD_MESSAGE,
+      });
     }
 
     // 3. We searched for the user in the database to check their current password.
@@ -275,11 +302,11 @@ export const changePassword = async (req: Request, res: Response) => {
     // 4. Check if the "Current Password" matches the one on file with the bank.
     const isMatch = await bcrypt.compare(currentPassword, user.password);
     if (!isMatch) {
-      return res.status(401).json({ message: 'Current password is incorrect.' });
+      return res.status(401).json({ message: 'A senha atual está incorreta.' });
     }
 
-    // 5. Encrypt the NEW password
-    const newHash = await bcrypt.hash(newPassword, 10);
+    // 5. Encrypt the NEW password (cost 12, above the >= 10 minimum policy)
+    const newHash = await bcrypt.hash(newPassword, 12);
 
     // 6. Update the database and remove the must_change_password flag.
     await prisma.user.updateMany({
@@ -289,10 +316,10 @@ export const changePassword = async (req: Request, res: Response) => {
 
     res.status(200).json({
       status: 'success',
-      message: 'Password changed successfully!',
+      message: 'Senha alterada com sucesso!',
     });
   } catch (error) {
     console.error('Change Password Error:', error);
-    res.status(500).json({ message: 'Internal Server Error' });
+    res.status(500).json({ message: 'Erro interno ao alterar a senha.' });
   }
 };

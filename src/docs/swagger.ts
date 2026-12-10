@@ -181,7 +181,13 @@ const swaggerDocument: Record<string, unknown> = {
                 type: 'object',
                 required: ['password'],
                 properties: {
-                  password: { type: 'string', example: 'NovaSenhaSegura123' },
+                  password: {
+                    type: 'string',
+                    minLength: 8,
+                    description:
+                      'Mínimo 8 caracteres, com ao menos 1 maiúscula, 1 minúscula, 1 número e 1 caractere especial.',
+                    example: 'NovaSenha@123',
+                  },
                 },
               },
             },
@@ -206,8 +212,14 @@ const swaggerDocument: Record<string, unknown> = {
                 type: 'object',
                 required: ['currentPassword', 'newPassword'],
                 properties: {
-                  currentPassword: { type: 'string', example: 'senhaAntiga123' },
-                  newPassword: { type: 'string', example: 'senhaNova123' },
+                  currentPassword: { type: 'string', example: 'SenhaAtual@123' },
+                  newPassword: {
+                    type: 'string',
+                    minLength: 8,
+                    description:
+                      'Mínimo 8 caracteres, com ao menos 1 maiúscula, 1 minúscula, 1 número e 1 caractere especial.',
+                    example: 'SenhaNova@123',
+                  },
                 },
               },
             },
@@ -215,6 +227,7 @@ const swaggerDocument: Record<string, unknown> = {
         },
         responses: {
           200: { description: 'Senha alterada com sucesso' },
+          400: { description: 'Dados ausentes ou nova senha fora da política de senha forte' },
           401: { description: 'Senha atual incorreta' },
         },
       },
@@ -231,17 +244,18 @@ const swaggerDocument: Record<string, unknown> = {
       },
       post: {
         summary: 'Criar Usuário',
+        description:
+          'A senha não é enviada: o sistema gera uma senha temporária forte e a envia por e-mail. O usuário deve trocá-la no primeiro acesso.',
         tags: ['Users'],
         requestBody: {
           content: {
             'application/json': {
               schema: {
                 type: 'object',
-                required: ['name', 'email', 'password'],
+                required: ['name', 'email'],
                 properties: {
                   name: { type: 'string', example: 'Novo Funcionário' },
                   email: { type: 'string', example: 'novo@loja.com' },
-                  password: { type: 'string', example: 'senha123' },
                   role: {
                     type: 'string',
                     enum: ['admin', 'owner', 'attendant'],

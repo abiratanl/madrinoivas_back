@@ -106,4 +106,49 @@ describe('AUTHENTICATION (AUTH) TESTS', () => {
 
     await request(app).get('/api/users').set('Authorization', `Bearer ${authToken}`).expect(200);
   });
+
+  it('Should REJECT a weak new password on change-password (400)', async () => {
+    if (!authToken) throw new Error('Token missing');
+
+    const res = await request(app)
+      .post('/api/auth/change-password')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        currentPassword: testUser.password,
+        newPassword: 'weakpass', // no uppercase, no number, no special char
+      });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body.message).toMatch(/senha/i);
+  });
+
+  it('Should REJECT change-password with a WRONG current password (401)', async () => {
+    if (!authToken) throw new Error('Token missing');
+
+    const res = await request(app)
+      .post('/api/auth/change-password')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        currentPassword: 'WrongCurrent@123',
+        newPassword: 'StrongNew@123',
+      });
+
+    expect(res.statusCode).toBe(401);
+    expect(res.body.message).toMatch(/senha atual/i);
+  });
+
+  it('Should change the password with a STRONG new password (200)', async () => {
+    if (!authToken) throw new Error('Token missing');
+
+    const res = await request(app)
+      .post('/api/auth/change-password')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        currentPassword: testUser.password,
+        newPassword: 'StrongNew@123',
+      });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.message).toMatch(/(sucesso|success)/i);
+  });
 });

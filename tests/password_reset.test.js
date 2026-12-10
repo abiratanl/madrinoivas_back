@@ -92,8 +92,17 @@ describe('PASSWORD RESET & ME PROFILE TESTS', () => {
     resetToken = mockRawToken;
   });
 
+  it('Should REJECT a weak password on reset (400)', async () => {
+    const res = await request(app).post(`/api/auth/reset-password/${resetToken}`).send({
+      password: 'weakpass', // no uppercase, no number, no special char
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body.message).toMatch(/senha/i);
+  });
+
   it('Should reset password using the token from DB', async () => {
-    const newPassword = 'newpassword123';
+    const newPassword = 'NewPassword@123';
 
     const res = await request(app).post(`/api/auth/reset-password/${resetToken}`).send({
       password: newPassword,

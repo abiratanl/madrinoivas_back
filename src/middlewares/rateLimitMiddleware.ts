@@ -18,11 +18,12 @@ const apiLimiterConfig = rateLimit({
 
 const loginLimiterConfig = rateLimit({
   windowMs: 15 * 60 * 1000,
-  // 5 attempts per window (documented behavior and forced-test value); high limit in dev
-  max: isForcedLimitTest ? 5 : isDev ? 1000 : 5,
+  // 10 attempts per 15-minute window per IP (documented behavior and
+  // forced-test value); high limit in dev
+  max: isForcedLimitTest ? 10 : isDev ? 1000 : 10,
   message: {
     status: 'error',
-    message: 'Muitas tentativas de login. Tente novamente mais tarde.',
+    message: 'Muitas tentativas de login. Tente novamente em alguns minutos.',
   },
 });
 
