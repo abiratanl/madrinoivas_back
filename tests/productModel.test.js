@@ -1,6 +1,8 @@
 jest.mock('../src/config/prisma', () => ({
   product: {
     updateMany: jest.fn(),
+    findMany: jest.fn(),
+    create: jest.fn(),
   },
 }));
 
@@ -57,5 +59,79 @@ describe('ProductModel.update', () => {
 
     expect(result).toBe(false);
     expect(prisma.product.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('converts empty gender string to null (multipart forms send empty strings)', async () => {
+    await ProductModel.update('product-1', { gender: '' });
+
+    expect(prisma.product.updateMany).toHaveBeenCalledWith({
+      where: { id: 'product-1' },
+      data: { gender: null },
+    });
+  });
+
+  it('keeps a valid gender value untouched', async () => {
+    await ProductModel.update('product-1', { gender: 'female' });
+
+    expect(prisma.product.updateMany).toHaveBeenCalledWith({
+      where: { id: 'product-1' },
+      data: { gender: 'female' },
+    });
+  });
+});
+
+describe('ProductModel.findAll', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    prisma.product.findMany.mockResolvedValue([]);
+  });
+
+  it('applies the gender filter when provided', async () => {
+    await ProductModel.findAll({ gender: 'male' });
+
+    expect(prisma.product.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ gender: 'male' }),
+      }),
+    );
+  });
+
+  it('ignores an empty gender filter', async () => {
+    await ProductModel.findAll({ gender: '' });
+
+    const [call] = prisma.product.findMany.mock.calls[0];
+    expect(call.where).not.toHaveProperty('gender');
+  });
+});
+
+describe('ProductModel.create', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    prisma.product.create.mockResolvedValue({ id: 'product-1' });
+  });
+
+  it('persists the gender when provided', async () => {
+    await ProductModel.create({
+      store_id: 'store-1',
+      code: 'V001',
+      name: 'Vestido',
+      gender: 'female',
+    });
+
+    expect(prisma.product.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ gender: 'female' }),
+    });
+  });
+
+  it('defaults gender to null when not provided', async () => {
+    await ProductModel.create({
+      store_id: 'store-1',
+      code: 'V001',
+      name: 'Vestido',
+    });
+
+    expect(prisma.product.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ gender: null }),
+    });
   });
 });

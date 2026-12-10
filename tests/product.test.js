@@ -191,6 +191,46 @@ describe('PUT /api/products/:id › collection handling', () => {
   });
 });
 
+describe('PUT /api/products/:id › status handling', () => {
+  const mockProduct = { id: 'prod-1', name: 'Terno Azul', store_id: 'store-A', status: 'reserved' };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    ProductModel.findById.mockResolvedValue(mockProduct);
+    ProductModel.update.mockResolvedValue(true);
+  });
+
+  it('allows editing other fields while keeping the current managed status', async () => {
+    const res = await request(app)
+      .put('/api/products/prod-1')
+      .send({ name: 'Terno Azul Editado', status: 'reserved' });
+
+    expect(res.statusCode).toBe(200);
+    expect(ProductModel.update).toHaveBeenCalledWith(
+      'prod-1',
+      expect.objectContaining({ name: 'Terno Azul Editado' }),
+    );
+  });
+
+  it('rejects changing the status to a managed (stock-affecting) status', async () => {
+    const res = await request(app).put('/api/products/prod-1').send({ status: 'rented' });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body.message).toBe('Status de produto inválido.');
+    expect(ProductModel.update).not.toHaveBeenCalled();
+  });
+
+  it('accepts changing the status to a settable status', async () => {
+    const res = await request(app).put('/api/products/prod-1').send({ status: 'available' });
+
+    expect(res.statusCode).toBe(200);
+    expect(ProductModel.update).toHaveBeenCalledWith(
+      'prod-1',
+      expect.objectContaining({ status: 'available' }),
+    );
+  });
+});
+
 describe('POST /api/products › collection handling', () => {
   const basePayload = {
     name: 'Vestido Gala Azul',

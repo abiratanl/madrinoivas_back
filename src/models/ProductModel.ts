@@ -1,5 +1,5 @@
 import { DeleteObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import type { Prisma, ProductImage, ProductStatus } from '@prisma/client';
+import type { Gender, Prisma, ProductImage, ProductStatus } from '@prisma/client';
 
 import prisma from '../config/prisma';
 
@@ -11,6 +11,7 @@ interface ProductFilters {
   collection_id?: string;
   status?: string;
   is_featured?: boolean | number | string;
+  gender?: string;
 }
 
 interface ProductImageInput {
@@ -30,6 +31,7 @@ interface ProductInput {
   size?: string | null;
   color?: string | null;
   brand?: string | null;
+  gender?: string | null;
   purchase_price?: number | string;
   rental_price?: number | string;
   status?: string;
@@ -49,6 +51,7 @@ class ProductModel {
     }
     if (filters.status && filters.status !== '') where.status = filters.status as ProductStatus;
     if (filters.is_featured !== undefined) where.is_featured = Boolean(filters.is_featured);
+    if (filters.gender && filters.gender !== '') where.gender = filters.gender as Gender;
 
     const rows = await prisma.product.findMany({
       where,
@@ -188,6 +191,7 @@ class ProductModel {
       size,
       color,
       brand,
+      gender,
       purchase_price,
       rental_price,
       status,
@@ -205,6 +209,7 @@ class ProductModel {
         size: size || null,
         color: color || null,
         brand: brand || null,
+        gender: (gender || null) as Gender | null,
         purchase_price: purchase_price || 0,
         rental_price: rental_price || 0,
         status: (status || 'available') as ProductStatus,
@@ -232,6 +237,7 @@ class ProductModel {
       'size',
       'color',
       'brand',
+      'gender',
       'purchase_price',
       'rental_price',
       'status',
@@ -245,8 +251,11 @@ class ProductModel {
         if (field === 'is_featured') {
           // Multipart forms send booleans as strings ('1'/'0'/'true'/'false')
           fields[field] = value === true || value === '1' || value === 'true' || value === 1;
-        } else if ((field === 'category_id' || field === 'collection_id') && value === '') {
-          // Empty string from the form means "no relation" and would violate the FK
+        } else if (
+          (field === 'category_id' || field === 'collection_id' || field === 'gender') &&
+          value === ''
+        ) {
+          // Empty string from the form means "no value" and would violate the FK / enum
           fields[field] = null;
         } else {
           fields[field] = value as never;
