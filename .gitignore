@@ -10,6 +10,8 @@ node_modules/
 *.pem
 *.key
 *.sql
+# Prisma Migrate versioned migrations must be committed
+!prisma/migrations/**/*.sql
 
 # --- Database & Docker (Local data volumes) ---
 .docker-data/

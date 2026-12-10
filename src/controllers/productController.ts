@@ -16,6 +16,11 @@ const SETTABLE_PRODUCT_STATUSES = ['available', 'laundry', 'maintenance', 'disca
 const isValidProductStatus = (value: unknown): boolean =>
   typeof value === 'string' && SETTABLE_PRODUCT_STATUSES.includes(value);
 
+const PRODUCT_GENDERS = ['male', 'female', 'unisex'];
+
+const isValidProductGender = (value: unknown): boolean =>
+  typeof value === 'string' && PRODUCT_GENDERS.includes(value);
+
 export const getAllProducts = async (req: Request, res: Response) => {
   try {
     const filters: {
@@ -103,6 +108,7 @@ export const createProduct = async (req: Request, res: Response) => {
       size,
       color,
       brand,
+      gender,
       purchase_price,
       rental_price,
       status,
@@ -121,6 +127,13 @@ export const createProduct = async (req: Request, res: Response) => {
       return res.status(400).json({
         status: 'error',
         message: 'Status de produto inválido.',
+      });
+    }
+
+    if (gender && !isValidProductGender(gender)) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Gênero de produto inválido.',
       });
     }
 
@@ -169,6 +182,7 @@ export const createProduct = async (req: Request, res: Response) => {
       size,
       color,
       brand,
+      gender: gender || null,
       purchase_price,
       rental_price,
       status,
@@ -208,8 +222,19 @@ export const updateProduct = async (req: Request, res: Response) => {
       delete data.store_id;
     }
 
-    if (data.status !== undefined && !isValidProductStatus(data.status)) {
+    // Stock-affecting statuses (rented/reserved/transferring) cannot be set
+    // directly, but keeping the current status unchanged must not block edits
+    // of the other product fields.
+    if (
+      data.status !== undefined &&
+      data.status !== existingProduct.status &&
+      !isValidProductStatus(data.status)
+    ) {
       return res.status(400).json({ status: 'error', message: 'Status de produto inválido.' });
+    }
+
+    if (data.gender !== undefined && data.gender !== '' && !isValidProductGender(data.gender)) {
+      return res.status(400).json({ status: 'error', message: 'Gênero de produto inválido.' });
     }
 
     // Validate the collection relation before writing: an unknown id would
