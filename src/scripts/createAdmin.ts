@@ -7,6 +7,20 @@ import * as emailService from '../services/emailService';
 
 const isProduction = process.env.NODE_ENV === 'production';
 
+const UNAMBIGUOUS_ALPHABET =
+  'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789%@#';
+
+function createRawPassword(length = 12): string {
+  let rawPassword = '';
+
+  for (let i = 0; i < length; i++) {
+    const idx = crypto.randomInt(UNAMBIGUOUS_ALPHABET.length);
+    rawPassword += UNAMBIGUOUS_ALPHABET[idx];
+  }
+
+  return rawPassword;
+}
+
 const createAdminUser = async (): Promise<void> => {
   const adminEmail = process.env.ADMIN_EMAIL || 'admin@loja.com';
   const adminName = process.env.ADMIN_NAME || 'Super Administrator';
@@ -25,7 +39,7 @@ const createAdminUser = async (): Promise<void> => {
     }
 
     // 2. Generate a strong temporary password (~72 bits of entropy)
-    const rawPassword = crypto.randomBytes(9).toString('base64url');
+    const rawPassword = createRawPassword(12);
 
     // 3. Password hash
     const salt = await bcrypt.genSalt(10);
@@ -64,7 +78,7 @@ Se você não solicitou esta conta, ignore este e-mail.`,
     } else {
       console.warn(
         '⚠️  Não foi possível enviar o e-mail de credenciais. ' +
-          'Use o fluxo de "esqueci a senha" (/api/auth/forgot-password) para definir uma nova senha.',
+        'Use o fluxo de "esqueci a senha" (/api/auth/forgot-password) para definir uma nova senha.',
       );
     }
     if (!isProduction) {
