@@ -49,7 +49,12 @@ class ProductModel {
     if (filters.collection_id && filters.collection_id !== '') {
       where.collection_id = filters.collection_id;
     }
-    if (filters.status && filters.status !== '') where.status = filters.status as ProductStatus;
+    if (filters.status && filters.status !== '') {
+      where.status = filters.status as ProductStatus;
+    } else {
+      // Normal listings hide discarded products; they remain accessible via status=discarded.
+      where.status = { not: 'discarded' };
+    }
     if (filters.is_featured !== undefined) where.is_featured = Boolean(filters.is_featured);
     if (filters.gender && filters.gender !== '') where.gender = filters.gender as Gender;
 

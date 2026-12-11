@@ -102,6 +102,20 @@ describe('ProductModel.findAll', () => {
     const [call] = prisma.product.findMany.mock.calls[0];
     expect(call.where).not.toHaveProperty('gender');
   });
+
+  it('excludes discarded products when no status filter is provided', async () => {
+    await ProductModel.findAll();
+
+    const [call] = prisma.product.findMany.mock.calls[0];
+    expect(call.where.status).toEqual({ not: 'discarded' });
+  });
+
+  it('returns discarded products when the status filter is explicit', async () => {
+    await ProductModel.findAll({ status: 'discarded' });
+
+    const [call] = prisma.product.findMany.mock.calls[0];
+    expect(call.where.status).toBe('discarded');
+  });
 });
 
 describe('ProductModel.create', () => {
